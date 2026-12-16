@@ -1,0 +1,2005 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Robo Chispa - Arcade</title>
+  <style>
+    :root {
+      --bg-color: #070913;
+      --panel-bg: rgba(12, 16, 33, 0.9);
+      --neon-cyan: #00f3ff;
+      --neon-pink: #ff007f;
+      --neon-yellow: #ffe600;
+      --neon-green: #00ff88;
+      --neon-purple: #b829ff;
+      --wall-stroke: #1b4dff;
+      --wall-glow: #0066ff;
+      --text-main: #e6f4ff;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background-color: var(--bg-color);
+      color: var(--text-main);
+      font-family: 'Courier New', Courier, monospace;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #game-wrapper {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100%;
+      padding: 8px;
+      gap: 6px;
+    }
+
+    /* Marcador superior */
+    #hud {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      width: 100%;
+      max-width: 680px;
+      padding: 6px 12px;
+      background: var(--panel-bg);
+      border: 1.5px solid var(--neon-cyan);
+      border-radius: 6px;
+      box-shadow: 0 0 12px rgba(0, 243, 255, 0.25);
+      font-size: clamp(12px, 2.5vw, 16px);
+      font-weight: bold;
+      letter-spacing: 0.5px;
+    }
+
+    .hud-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .hud-label {
+      font-size: 0.7em;
+      color: #88aacc;
+      text-transform: uppercase;
+    }
+
+    .hud-value {
+      color: var(--neon-cyan);
+      text-shadow: 0 0 6px var(--neon-cyan);
+    }
+
+    #hud-high {
+      color: var(--neon-yellow);
+      text-shadow: 0 0 6px var(--neon-yellow);
+    }
+
+    #hud-lives {
+      display: flex;
+      gap: 4px;
+      align-items: center;
+      min-height: 18px;
+    }
+
+    #sound-btn {
+      background: transparent;
+      border: 1px solid var(--neon-cyan);
+      color: var(--neon-cyan);
+      padding: 4px 8px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-family: inherit;
+      font-weight: bold;
+      font-size: 0.85em;
+      transition: all 0.15s;
+    }
+
+    #sound-btn:hover {
+      background: rgba(0, 243, 255, 0.2);
+    }
+
+    /* Contenedor del Canvas */
+    #canvas-container {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex: 1;
+      width: 100%;
+      min-height: 0;
+    }
+
+    canvas {
+      background: #04060d;
+      border: 2px solid var(--wall-stroke);
+      border-radius: 8px;
+      box-shadow: 0 0 20px rgba(0, 102, 255, 0.35), inset 0 0 20px rgba(0, 0, 0, 0.8);
+      touch-action: none;
+    }
+
+    /* Controles táctiles para móvil / pantallas pequeñas */
+    #touch-controls {
+      display: none;
+      width: 100%;
+      max-width: 420px;
+      justify-content: space-between;
+      align-items: center;
+      padding: 4px 12px 8px 12px;
+      gap: 10px;
+    }
+
+    @media (pointer: coarse), (max-width: 768px) {
+      #touch-controls {
+        display: flex;
+      }
+    }
+
+    .dpad {
+      display: grid;
+      grid-template-columns: repeat(3, 46px);
+      grid-template-rows: repeat(3, 46px);
+      gap: 4px;
+    }
+
+    .dpad-btn {
+      background: rgba(0, 243, 255, 0.12);
+      border: 1.5px solid var(--neon-cyan);
+      border-radius: 8px;
+      color: var(--neon-cyan);
+      font-size: 20px;
+      font-weight: bold;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 0 8px rgba(0, 243, 255, 0.2);
+    }
+
+    .dpad-btn:active {
+      background: rgba(0, 243, 255, 0.4);
+      transform: scale(0.95);
+    }
+
+    .dpad-up { grid-column: 2; grid-row: 1; }
+    .dpad-left { grid-column: 1; grid-row: 2; }
+    .dpad-right { grid-column: 3; grid-row: 2; }
+    .dpad-down { grid-column: 2; grid-row: 3; }
+
+    .action-btns {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .action-btn {
+      background: rgba(255, 0, 127, 0.15);
+      border: 1.5px solid var(--neon-pink);
+      color: var(--neon-pink);
+      padding: 12px 16px;
+      border-radius: 8px;
+      font-family: inherit;
+      font-weight: bold;
+      font-size: 14px;
+      cursor: pointer;
+      box-shadow: 0 0 8px rgba(255, 0, 127, 0.25);
+    }
+
+    .action-btn:active {
+      background: rgba(255, 0, 127, 0.4);
+    }
+  </style>
+</head>
+<body>
+  <div id="game-wrapper">
+    <div id="hud">
+      <div class="hud-item">
+        <span class="hud-label">Puntos</span>
+        <span class="hud-value" id="hud-score">0</span>
+      </div>
+      <div class="hud-item">
+        <span class="hud-label">Récord</span>
+        <span class="hud-value" id="hud-high">0</span>
+      </div>
+      <div class="hud-item">
+        <span class="hud-label">Nivel</span>
+        <span class="hud-value" id="hud-level">1</span>
+      </div>
+      <div class="hud-item">
+        <span class="hud-label">Vidas</span>
+        <div id="hud-lives"></div>
+      </div>
+      <button id="sound-btn" title="Silenciar (M)">🔊 ON</button>
+    </div>
+
+    <div id="canvas-container">
+      <canvas id="gameCanvas"></canvas>
+    </div>
+
+    <div id="touch-controls">
+      <div class="dpad">
+        <button class="dpad-btn dpad-up" data-dir="UP">▲</button>
+        <button class="dpad-btn dpad-left" data-dir="LEFT">◀</button>
+        <button class="dpad-btn dpad-right" data-dir="RIGHT">▶</button>
+        <button class="dpad-btn dpad-down" data-dir="DOWN">▼</button>
+      </div>
+      <div class="action-btns">
+        <button class="action-btn" id="touch-pause">PAUSA</button>
+        <button class="action-btn" id="touch-start" style="border-color: var(--neon-green); color: var(--neon-green);">INICIAR</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * ============================================================================
+     * ROBO CHISPA - MOTOR DE JUEGO ARCADE EN HTML5 CANVAS
+     * ============================================================================
+     * Arquitectura modular en un único archivo:
+     * 1. Sistema de Audio (Web Audio API sintetizado)
+     * 2. Definición del Laberinto y Validación de Conectividad
+     * 3. Entidades (Jugador Robo Chispa, Drones Enemigos, Partículas, Textos)
+     * 4. IA de Drones (Perseguidor, Emboscador, Patrullero, Errático)
+     * 5. Bucle Principal con Delta Time independiente de los Hz del monitor
+     * 6. Renderizado Neón y UI Adaptable
+     */
+
+    (() => {
+      'use strict';
+
+      // ==========================================================================
+      // 1. CONSTANTES Y CONFIGURACIÓN GLOBAL
+      // ==========================================================================
+      const TILE_SIZE = 24; // Resolución lógica base por celda
+      const COLS = 21;
+      const ROWS = 23;
+      const LOGICAL_WIDTH = COLS * TILE_SIZE;
+      const LOGICAL_HEIGHT = ROWS * TILE_SIZE;
+
+      // Tipos de celda en la matriz del laberinto
+      const CELL = {
+        EMPTY: 0,
+        WALL: 1,
+        SPARK: 2,      // Chispa pequeña (10 pts)
+        BATTERY: 3,    // Batería de sobrecarga (50 pts + vulnerabilidad)
+        DOOR: 4,       // Puerta de la base de drones
+        HOUSE: 5       // Interior de la base de drones
+      };
+
+      // Direcciones cardinales
+      const DIRS = {
+        NONE:  { x: 0,  y: 0,  name: 'NONE' },
+        UP:    { x: 0,  y: -1, name: 'UP' },
+        DOWN:  { x: 0,  y: 1,  name: 'DOWN' },
+        LEFT:  { x: -1, y: 0,  name: 'LEFT' },
+        RIGHT: { x: 1,  y: 0,  name: 'RIGHT' }
+      };
+
+      const OPPOSITE_DIR = {
+        NONE: 'NONE',
+        UP: 'DOWN',
+        DOWN: 'UP',
+        LEFT: 'RIGHT',
+        RIGHT: 'LEFT'
+      };
+
+      // Estados del flujo de juego
+      const GAME_STATE = {
+        START: 'START',
+        READY: 'READY',
+        PLAYING: 'PLAYING',
+        PAUSED: 'PAUSED',
+        LIFE_LOST: 'LIFE_LOST',
+        LEVEL_COMPLETE: 'LEVEL_COMPLETE',
+        GAME_OVER: 'GAME_OVER'
+      };
+
+      // Matriz original del laberinto (21 columnas x 23 filas)
+      // Totalmente simétrica, con túneles laterales en la fila 10 y todas las chispas accesibles.
+      const BASE_MAZE = [
+        [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+        [1,3,2,2,2,2,2,2,2,2,1,2,2,2,2,2,2,2,2,3,1],
+        [1,2,1,1,2,1,1,1,1,2,1,2,1,1,1,1,2,1,1,2,1],
+        [1,2,1,1,2,1,1,1,1,2,1,2,1,1,1,1,2,1,1,2,1],
+        [1,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1],
+        [1,2,1,1,2,1,2,1,1,1,1,1,1,1,2,1,2,1,1,2,1],
+        [1,2,2,2,2,1,2,2,2,2,1,2,2,2,2,1,2,2,2,2,1],
+        [1,1,1,1,2,1,1,1,1,0,1,0,1,1,1,1,2,1,1,1,1],
+        [0,0,0,1,2,1,0,0,0,0,0,0,0,0,0,1,2,1,0,0,0],
+        [1,1,1,1,2,1,0,1,1,4,4,4,1,1,0,1,2,1,1,1,1],
+        [0,0,0,0,2,0,0,1,5,5,5,5,5,1,0,0,2,0,0,0,0],
+        [1,1,1,1,2,1,0,1,5,5,5,5,5,1,0,1,2,1,1,1,1],
+        [0,0,0,1,2,1,0,1,1,1,1,1,1,1,0,1,2,1,0,0,0],
+        [1,1,1,1,2,1,0,0,0,0,0,0,0,0,0,1,2,1,1,1,1],
+        [1,2,2,2,2,2,2,2,2,2,1,2,2,2,2,2,2,2,2,2,1],
+        [1,2,1,1,2,1,1,1,1,2,1,2,1,1,1,1,2,1,1,2,1],
+        [1,3,2,1,2,2,2,2,2,2,0,2,2,2,2,2,2,1,2,3,1],
+        [1,1,2,1,2,1,2,1,1,1,1,1,1,1,2,1,2,1,2,1,1],
+        [1,2,2,2,2,1,2,2,2,2,1,2,2,2,2,1,2,2,2,2,1],
+        [1,2,1,1,1,1,1,1,1,2,1,2,1,1,1,1,1,1,1,2,1],
+        [1,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1],
+        [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+        [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0] // Fila inferior reservada para mensajes/bonus
+      ];
+
+      // ==========================================================================
+      // 2. SISTEMA DE SONIDO SINTETIZADO (WEB AUDIO API)
+      // ==========================================================================
+      class SoundSystem {
+        constructor() {
+          this.ctx = null;
+          this.muted = false;
+          this.sparkToggle = false;
+        }
+
+        init() {
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) {
+              this.ctx = new AudioCtx();
+            }
+          }
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+          }
+        }
+
+        toggleMute() {
+          this.muted = !this.muted;
+          return this.muted;
+        }
+
+        playTone(freq, endFreq, duration, type = 'sine', volume = 0.12, delay = 0) {
+          if (this.muted || !this.ctx) return;
+          try {
+            const now = this.ctx.currentTime + delay;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, now);
+            if (endFreq !== freq) {
+              osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
+            }
+            gain.gain.setValueAtTime(volume, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + duration);
+          } catch (e) {
+            // Ignorar errores de audio en navegadores restrictivos
+          }
+        }
+
+        playSpark() {
+          this.sparkToggle = !this.sparkToggle;
+          const f1 = this.sparkToggle ? 520 : 660;
+          const f2 = this.sparkToggle ? 780 : 920;
+          this.playTone(f1, f2, 0.065, 'triangle', 0.08);
+        }
+
+        playBattery() {
+          this.playTone(300, 900, 0.25, 'sawtooth', 0.12);
+          this.playTone(450, 1200, 0.25, 'sine', 0.12, 0.08);
+        }
+
+        playEatDrone(combo) {
+          const base = 400 + combo * 150;
+          this.playTone(base, base * 1.8, 0.18, 'square', 0.14);
+          this.playTone(base * 1.5, base * 2.2, 0.22, 'sine', 0.14, 0.07);
+        }
+
+        playBonus() {
+          [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+            this.playTone(freq, freq * 1.05, 0.12, 'triangle', 0.12, i * 0.06);
+          });
+        }
+
+        playDeath() {
+          for (let i = 0; i < 6; i++) {
+            this.playTone(480 - i * 65, 120, 0.14, 'sawtooth', 0.14, i * 0.09);
+          }
+        }
+
+        playStart() {
+          const notes = [330, 440, 554.37, 659.25, 554.37, 659.25];
+          notes.forEach((f, i) => {
+            this.playTone(f, f, 0.11, 'square', 0.09, i * 0.1);
+          });
+        }
+
+        playLevelUp() {
+          const notes = [440, 554.37, 659.25, 880, 1108.73];
+          notes.forEach((f, i) => {
+            this.playTone(f, f * 1.02, 0.15, 'triangle', 0.13, i * 0.09);
+          });
+        }
+      }
+
+      // ==========================================================================
+      // 3. UTILIDADES Y GESTIÓN DE RÉCORD EN LOCALSTORAGE
+      // ==========================================================================
+      const STORAGE_KEY = 'robo_chispa_highscore_v1';
+
+      function loadHighScore() {
+        try {
+          const val = localStorage.getItem(STORAGE_KEY);
+          const parsed = parseInt(val, 10);
+          return isNaN(parsed) ? 0 : parsed;
+        } catch (e) {
+          return 0;
+        }
+      }
+
+      function saveHighScore(score) {
+        try {
+          localStorage.setItem(STORAGE_KEY, String(score));
+        } catch (e) {
+          // Falla silenciosa si localStorage está bloqueado en modo privado
+        }
+      }
+
+      function wrapCol(col) {
+        if (col < 0) return COLS - 1;
+        if (col >= COLS) return 0;
+        return col;
+      }
+
+      function distSq(c1, r1, c2, r2) {
+        const dc = c1 - c2;
+        const dr = r1 - r2;
+        return dc * dc + dr * dr;
+      }
+
+      // ==========================================================================
+      // 4. CLASE PRINCIPAL DEL JUEGO
+      // ==========================================================================
+      class RoboChispaGame {
+        constructor() {
+          this.canvas = document.getElementById('gameCanvas');
+          this.ctx = this.canvas.getContext('2d');
+
+          // Elementos HUD
+          this.hudScore = document.getElementById('hud-score');
+          this.hudHigh = document.getElementById('hud-high');
+          this.hudLevel = document.getElementById('hud-level');
+          this.hudLives = document.getElementById('hud-lives');
+          this.soundBtn = document.getElementById('sound-btn');
+
+          this.sound = new SoundSystem();
+          this.highScore = loadHighScore();
+
+          // Estado general
+          this.state = GAME_STATE.START;
+          this.previousState = GAME_STATE.PLAYING;
+          this.score = 0;
+          this.level = 1;
+          this.lives = 3;
+          this.extraLifeAwarded = false;
+
+          // Temporizadores
+          this.stateTimer = 0;
+          this.globalTime = 0;
+          this.frightenedTimer = 0;
+          this.frightenedDuration = 7.0;
+          this.droneCombo = 0;
+
+          // Alternancia de modo de drones (Patrulla / Persecución)
+          this.waveIndex = 0;
+          this.waveTimer = 0;
+          this.globalDroneMode = 'SCATTER'; // 'SCATTER' (patrulla) o 'CHASE' (persecución)
+
+          // Bonus temporal en el mapa
+          this.bonus = {
+            active: false,
+            col: 10,
+            row: 13,
+            timer: 0,
+            points: 200,
+            spawnedCount: 0
+          };
+
+          // Mapa y chispas
+          this.grid = [];
+          this.totalSparks = 0;
+          this.sparksEaten = 0;
+
+          // Efectos visuales
+          this.particles = [];
+          this.floatingTexts = [];
+          this.screenShake = 0;
+
+          // Entidades
+          this.player = null;
+          this.drones = [];
+
+          // Inicializar
+          this.validateMazeReachability();
+          this.initLevel(true);
+          this.state = GAME_STATE.START;
+
+          this.bindEvents();
+          this.handleResize();
+
+          this.lastTimestamp = 0;
+          requestAnimationFrame((ts) => this.loop(ts));
+        }
+
+        /**
+         * Verifica mediante BFS que todas las chispas y baterías sean alcanzables
+         * desde el punto de aparición del jugador.
+         */
+        validateMazeReachability() {
+          const startCol = 10;
+          const startRow = 16;
+          const visited = Array.from({ length: ROWS }, () => Array(COLS).fill(false));
+          const queue = [[startCol, startRow]];
+          visited[startRow][startCol] = true;
+
+          while (queue.length > 0) {
+            const [c, r] = queue.shift();
+            for (const dir of [DIRS.UP, DIRS.DOWN, DIRS.LEFT, DIRS.RIGHT]) {
+              const nc = wrapCol(c + dir.x);
+              const nr = r + dir.y;
+              if (nr >= 0 && nr < ROWS - 1 && !visited[nr][nc]) {
+                const cell = BASE_MAZE[nr][nc];
+                if (cell !== CELL.WALL && cell !== CELL.DOOR && cell !== CELL.HOUSE) {
+                  visited[nr][nc] = true;
+                  queue.push([nc, nr]);
+                }
+              }
+            }
+          }
+
+          for (let r = 0; r < ROWS - 1; r++) {
+            for (let c = 0; c < COLS; c++) {
+              const cell = BASE_MAZE[r][c];
+              if ((cell === CELL.SPARK || cell === CELL.BATTERY) && !visited[r][c]) {
+                console.warn(`Celda inaccesible detectada en (${c}, ${r}), corrigiendo...`);
+                BASE_MAZE[r][c] = CELL.EMPTY;
+              }
+            }
+          }
+        }
+
+        /**
+         * Prepara el nivel actual o reinicia toda la partida
+         */
+        initLevel(resetMaze = true) {
+          if (resetMaze) {
+            this.grid = BASE_MAZE.map(row => [...row]);
+            this.totalSparks = 0;
+            this.sparksEaten = 0;
+            for (let r = 0; r < ROWS; r++) {
+              for (let c = 0; c < COLS; c++) {
+                if (this.grid[r][c] === CELL.SPARK || this.grid[r][c] === CELL.BATTERY) {
+                  this.totalSparks++;
+                }
+              }
+            }
+          }
+
+          this.bonus.active = false;
+          this.bonus.timer = 0;
+          if (resetMaze) {
+            this.bonus.spawnedCount = 0;
+          }
+
+          // Duración de vulnerabilidad disminuye ligeramente con el nivel
+          this.frightenedDuration = Math.max(2.8, 7.5 - (this.level - 1) * 0.65);
+          this.frightenedTimer = 0;
+          this.droneCombo = 0;
+
+          this.resetPositions();
+          this.updateHUD();
+        }
+
+        /**
+         * Coloca al jugador y a los 4 drones en sus posiciones iniciales
+         */
+        resetPositions() {
+          const playerSpeed = Math.min(6.8, 5.2 + (this.level - 1) * 0.15); // celdas/seg
+
+          this.player = {
+            col: 10,
+            row: 16,
+            x: 10 * TILE_SIZE + TILE_SIZE / 2,
+            y: 16 * TILE_SIZE + TILE_SIZE / 2,
+            dir: DIRS.NONE,
+            nextDir: DIRS.NONE,
+            speed: playerSpeed,
+            animPhase: 0,
+            alive: true
+          };
+
+          const baseDroneSpeed = Math.min(6.4, 4.5 + (this.level - 1) * 0.22);
+
+          // 4 Drones con patrones de movimiento diferenciados y memoria anti-bucle
+          this.drones = [
+            {
+              id: 'VOLT',
+              role: 'CHASER', // Perseguidor directo
+              color: '#ff0055',
+              eyeColor: '#ffffff',
+              col: 10,
+              row: 8,
+              x: 10 * TILE_SIZE + TILE_SIZE / 2,
+              y: 8 * TILE_SIZE + TILE_SIZE / 2,
+              dir: DIRS.LEFT,
+              speed: baseDroneSpeed,
+              scatterTarget: { col: 19, row: 1 },
+              recentTiles: [],
+              state: 'ACTIVE', // Sale inmediatamente
+              releaseTimer: 0,
+              frightened: false,
+              eaten: false
+            },
+            {
+              id: 'CIPHER',
+              role: 'AMBUSHER', // Emboscador (anticipa intersecciones adelante)
+              color: '#ff66ff',
+              eyeColor: '#00ffff',
+              col: 10,
+              row: 10,
+              x: 10 * TILE_SIZE + TILE_SIZE / 2,
+              y: 10 * TILE_SIZE + TILE_SIZE / 2,
+              dir: DIRS.UP,
+              speed: baseDroneSpeed * 0.98,
+              scatterTarget: { col: 1, row: 1 },
+              recentTiles: [],
+              state: 'IN_HOUSE',
+              releaseTimer: Math.max(0.5, 2.0 - this.level * 0.2),
+              frightened: false,
+              eaten: false
+            },
+            {
+              id: 'PATROL',
+              role: 'PATROLLER', // Patrullero (pinza y flanqueo con VOLT)
+              color: '#00f3ff',
+              eyeColor: '#ffe600',
+              col: 9,
+              row: 10,
+              x: 9 * TILE_SIZE + TILE_SIZE / 2,
+              y: 10 * TILE_SIZE + TILE_SIZE / 2,
+              dir: DIRS.UP,
+              speed: baseDroneSpeed * 0.95,
+              scatterTarget: { col: 19, row: 20 },
+              recentTiles: [],
+              state: 'IN_HOUSE',
+              releaseTimer: Math.max(1.5, 4.5 - this.level * 0.35),
+              frightened: false,
+              eaten: false
+            },
+            {
+              id: 'GLITCH',
+              role: 'ERRATIC', // Errático (alterna persecución, rodeo y repliegue)
+              color: '#ff9900',
+              eyeColor: '#00ff88',
+              col: 11,
+              row: 10,
+              x: 11 * TILE_SIZE + TILE_SIZE / 2,
+              y: 10 * TILE_SIZE + TILE_SIZE / 2,
+              dir: DIRS.UP,
+              speed: baseDroneSpeed * 0.94,
+              scatterTarget: { col: 1, row: 20 },
+              recentTiles: [],
+              state: 'IN_HOUSE',
+              releaseTimer: Math.max(2.5, 7.0 - this.level * 0.5),
+              frightened: false,
+              eaten: false
+            }
+          ];
+
+          this.waveIndex = 0;
+          this.waveTimer = 0;
+          this.globalDroneMode = 'SCATTER';
+          this.frightenedTimer = 0;
+        }
+
+        startNewGame() {
+          this.sound.init();
+          this.score = 0;
+          this.level = 1;
+          this.lives = 3;
+          this.extraLifeAwarded = false;
+          this.particles = [];
+          this.floatingTexts = [];
+          this.initLevel(true);
+          this.state = GAME_STATE.READY;
+          this.stateTimer = 1.8;
+          this.sound.playStart();
+          this.updateHUD();
+        }
+
+        // ========================================================================
+        // 5. EVENTOS DE ENTRADA Y ADAPTABILIDAD DE PANTALLA
+        // ========================================================================
+        bindEvents() {
+          window.addEventListener('resize', () => this.handleResize());
+
+          // Pausa automática al cambiar de pestaña o minimizar
+          document.addEventListener('visibilitychange', () => {
+            if (document.hidden && this.state === GAME_STATE.PLAYING) {
+              this.togglePause(true);
+            }
+          });
+
+          window.addEventListener('blur', () => {
+            if (this.state === GAME_STATE.PLAYING) {
+              this.togglePause(true);
+            }
+          });
+
+          // Teclado
+          window.addEventListener('keydown', (e) => {
+            const key = e.key.toLowerCase();
+
+            if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(key)) {
+              e.preventDefault();
+            }
+
+            if (key === 'm') {
+              this.handleMuteToggle();
+              return;
+            }
+
+            if (key === 'p' || key === 'escape') {
+              if (this.state === GAME_STATE.PLAYING || this.state === GAME_STATE.PAUSED) {
+                this.togglePause();
+              }
+              return;
+            }
+
+            if (key === 'enter' || key === ' ') {
+              if (this.state === GAME_STATE.START || this.state === GAME_STATE.GAME_OVER) {
+                this.startNewGame();
+                return;
+              }
+              if (this.state === GAME_STATE.PAUSED) {
+                this.togglePause();
+                return;
+              }
+            }
+
+            // Direcciones (Flechas y WASD por código físico y tecla)
+            let desiredDir = null;
+            if (key === 'arrowup' || key === 'w' || e.code === 'ArrowUp' || e.code === 'KeyW') desiredDir = DIRS.UP;
+            else if (key === 'arrowdown' || key === 's' || e.code === 'ArrowDown' || e.code === 'KeyS') desiredDir = DIRS.DOWN;
+            else if (key === 'arrowleft' || key === 'a' || e.code === 'ArrowLeft' || e.code === 'KeyA') desiredDir = DIRS.LEFT;
+            else if (key === 'arrowright' || key === 'd' || e.code === 'ArrowRight' || e.code === 'KeyD') desiredDir = DIRS.RIGHT;
+
+            if (desiredDir) {
+              this.sound.init();
+              if (this.state === GAME_STATE.START || this.state === GAME_STATE.GAME_OVER) {
+                this.startNewGame();
+              }
+              if (this.player) {
+                this.player.nextDir = desiredDir;
+              }
+            }
+          });
+
+          // Botón de sonido HUD
+          this.soundBtn.addEventListener('click', () => {
+            this.sound.init();
+            this.handleMuteToggle();
+          });
+
+          // Controles táctiles D-Pad
+          document.querySelectorAll('.dpad-btn').forEach(btn => {
+            const setDir = (e) => {
+              e.preventDefault();
+              this.sound.init();
+              const dirName = btn.getAttribute('data-dir');
+              if (DIRS[dirName] && this.player) {
+                this.player.nextDir = DIRS[dirName];
+              }
+            };
+            btn.addEventListener('touchstart', setDir, { passive: false });
+            btn.addEventListener('mousedown', setDir);
+          });
+
+          document.getElementById('touch-pause').addEventListener('click', () => {
+            if (this.state === GAME_STATE.PLAYING || this.state === GAME_STATE.PAUSED) {
+              this.togglePause();
+            }
+          });
+
+          document.getElementById('touch-start').addEventListener('click', () => {
+            if (this.state === GAME_STATE.START || this.state === GAME_STATE.GAME_OVER) {
+              this.startNewGame();
+            } else if (this.state === GAME_STATE.PAUSED) {
+              this.togglePause();
+            }
+          });
+
+          // Gestos de deslizamiento (Swipe) directamente sobre el Canvas
+          let touchStartX = 0;
+          let touchStartY = 0;
+
+          this.canvas.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            this.sound.init();
+            if (this.state === GAME_STATE.START || this.state === GAME_STATE.GAME_OVER) {
+              this.startNewGame();
+              return;
+            }
+            if (e.touches.length > 0) {
+              touchStartX = e.touches[0].clientX;
+              touchStartY = e.touches[0].clientY;
+            }
+          }, { passive: false });
+
+          this.canvas.addEventListener('touchmove', (e) => {
+            e.preventDefault();
+            if (!this.player || e.touches.length === 0) return;
+            const dx = e.touches[0].clientX - touchStartX;
+            const dy = e.touches[0].clientY - touchStartY;
+            const threshold = 22;
+
+            if (Math.abs(dx) > threshold || Math.abs(dy) > threshold) {
+              if (Math.abs(dx) > Math.abs(dy)) {
+                this.player.nextDir = dx > 0 ? DIRS.RIGHT : DIRS.LEFT;
+              } else {
+                this.player.nextDir = dy > 0 ? DIRS.DOWN : DIRS.UP;
+              }
+              touchStartX = e.touches[0].clientX;
+              touchStartY = e.touches[0].clientY;
+            }
+          }, { passive: false });
+
+          // Clic en canvas para iniciar en escritorio
+          this.canvas.addEventListener('click', () => {
+            this.sound.init();
+            if (this.state === GAME_STATE.START || this.state === GAME_STATE.GAME_OVER) {
+              this.startNewGame();
+            }
+          });
+        }
+
+        handleMuteToggle() {
+          const muted = this.sound.toggleMute();
+          this.soundBtn.textContent = muted ? '🔇 OFF' : '🔊 ON';
+          this.soundBtn.style.borderColor = muted ? '#ff007f' : '#00f3ff';
+          this.soundBtn.style.color = muted ? '#ff007f' : '#00f3ff';
+        }
+
+        togglePause(forcePause = false) {
+          if (this.state === GAME_STATE.PLAYING) {
+            this.previousState = this.state;
+            this.state = GAME_STATE.PAUSED;
+          } else if (this.state === GAME_STATE.PAUSED && !forcePause) {
+            this.state = this.previousState;
+          }
+        }
+
+        handleResize() {
+          const container = document.getElementById('canvas-container');
+          const maxW = container.clientWidth - 8;
+          const maxH = container.clientHeight - 8;
+          const aspect = LOGICAL_WIDTH / LOGICAL_HEIGHT;
+
+          let renderW = maxW;
+          let renderH = renderW / aspect;
+
+          if (renderH > maxH) {
+            renderH = maxH;
+            renderW = renderH * aspect;
+          }
+
+          const dpr = Math.min(window.devicePixelRatio || 1, 2);
+          this.canvas.style.width = `${Math.floor(renderW)}px`;
+          this.canvas.style.height = `${Math.floor(renderH)}px`;
+          this.canvas.width = Math.floor(LOGICAL_WIDTH * dpr);
+          this.canvas.height = Math.floor(LOGICAL_HEIGHT * dpr);
+          this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+
+        // ========================================================================
+        // 6. BUCLE PRINCIPAL (REQUESTANIMATIONFRAME + DELTA TIME)
+        // ========================================================================
+        loop(timestamp) {
+          if (!this.lastTimestamp) this.lastTimestamp = timestamp;
+          // Limitar dt a 0.05s máximo para evitar saltos tras cambiar de pestaña
+          const dt = Math.min((timestamp - this.lastTimestamp) / 1000, 0.05);
+          this.lastTimestamp = timestamp;
+
+          this.update(dt);
+          this.render();
+
+          requestAnimationFrame((ts) => this.loop(ts));
+        }
+
+        update(dt) {
+          this.globalTime += dt;
+
+          if (this.screenShake > 0) {
+            this.screenShake = Math.max(0, this.screenShake - dt * 25);
+          }
+
+          this.updateParticles(dt);
+          this.updateFloatingTexts(dt);
+
+          switch (this.state) {
+            case GAME_STATE.START:
+            case GAME_STATE.PAUSED:
+            case GAME_STATE.GAME_OVER:
+              break;
+
+            case GAME_STATE.READY:
+              this.stateTimer -= dt;
+              if (this.stateTimer <= 0) {
+                this.state = GAME_STATE.PLAYING;
+              }
+              break;
+
+            case GAME_STATE.LIFE_LOST:
+              this.stateTimer -= dt;
+              if (this.stateTimer <= 0) {
+                this.lives--;
+                this.updateHUD();
+                if (this.lives <= 0) {
+                  this.state = GAME_STATE.GAME_OVER;
+                } else {
+                  this.resetPositions();
+                  this.state = GAME_STATE.READY;
+                  this.stateTimer = 1.5;
+                }
+              }
+              break;
+
+            case GAME_STATE.LEVEL_COMPLETE:
+              this.stateTimer -= dt;
+              if (this.stateTimer <= 0) {
+                this.level++;
+                this.initLevel(true);
+                this.state = GAME_STATE.READY;
+                this.stateTimer = 1.6;
+                this.sound.playStart();
+              }
+              break;
+
+            case GAME_STATE.PLAYING:
+              this.updatePlaying(dt);
+              break;
+          }
+        }
+
+        updatePlaying(dt) {
+          // 1. Temporizador de vulnerabilidad de drones (Baterías)
+          if (this.frightenedTimer > 0) {
+            this.frightenedTimer -= dt;
+            if (this.frightenedTimer <= 0) {
+              this.frightenedTimer = 0;
+              this.droneCombo = 0;
+              this.drones.forEach(d => {
+                d.frightened = false;
+              });
+            }
+          } else {
+            // 2. Alternancia Patrulla (SCATTER) <-> Persecución (CHASE)
+            this.updateDroneWaves(dt);
+          }
+
+          // 3. Bonus temporal en el laberinto
+          if (this.bonus.active) {
+            this.bonus.timer -= dt;
+            if (this.bonus.timer <= 0) {
+              this.bonus.active = false;
+            }
+          }
+
+          // 4. Mover jugador y comprobar recolección
+          this.updatePlayer(dt);
+
+          // 5. Mover drones enemigos y comprobar colisiones
+          this.updateDrones(dt);
+        }
+
+        /**
+         * Alterna los ciclos globales de patrulla y persecución de los drones
+         */
+        updateDroneWaves(dt) {
+          // Tiempos en segundos: Patrulla 6s -> Persecución 18s -> Patrulla 5s -> Persecución 20s -> Persecución permanente
+          const scatterDuration = Math.max(2.5, 6.0 - (this.level - 1) * 0.5);
+          const chaseDuration = 18.0 + (this.level - 1) * 2.0;
+
+          this.waveTimer += dt;
+          if (this.globalDroneMode === 'SCATTER' && this.waveIndex < 3) {
+            if (this.waveTimer >= scatterDuration) {
+              this.waveTimer = 0;
+              this.globalDroneMode = 'CHASE';
+              this.waveIndex++;
+              this.reverseAllActiveDrones();
+            }
+          } else if (this.globalDroneMode === 'CHASE' && this.waveIndex < 3) {
+            if (this.waveTimer >= chaseDuration) {
+              this.waveTimer = 0;
+              this.globalDroneMode = 'SCATTER';
+              this.reverseAllActiveDrones();
+            }
+          }
+        }
+
+        reverseAllActiveDrones() {
+          this.drones.forEach(d => {
+            if (d.state === 'ACTIVE' && !d.eaten && d.dir.name !== 'NONE') {
+              const rev = DIRS[OPPOSITE_DIR[d.dir.name]];
+              if (this.canMoveTo(d.col + rev.x, d.row + rev.y, false)) {
+                d.dir = rev;
+              }
+            }
+          });
+        }
+
+        // ========================================================================
+        // 7. MOVIMIENTO EN CUADRÍCULA Y COLISIONES (SIN ATASCOS)
+        // ========================================================================
+        canMoveTo(col, row, allowHouse = false) {
+          if (row < 0 || row >= ROWS - 1) return false;
+          // Túneles laterales en fila 10 (y adyacentes abiertos)
+          if (col < 0 || col >= COLS) {
+            return row === 10;
+          }
+          const cell = this.grid[row][col];
+          if (cell === CELL.WALL) return false;
+          if (!allowHouse && (cell === CELL.DOOR || cell === CELL.HOUSE)) return false;
+          return true;
+        }
+
+        /**
+         * Movimiento del jugador con memoria de giro (input buffering)
+         */
+        updatePlayer(dt) {
+          const p = this.player;
+          p.animPhase += dt * 10;
+
+          const centerX = p.col * TILE_SIZE + TILE_SIZE / 2;
+          const centerY = p.row * TILE_SIZE + TILE_SIZE / 2;
+          const step = p.speed * TILE_SIZE * dt;
+
+          // 1. Si el jugador está detenido, permitir arrancar inmediatamente en cualquier dirección libre
+          if (p.dir.name === 'NONE' && p.nextDir.name !== 'NONE') {
+            if (this.canMoveTo(p.col + p.nextDir.x, p.row + p.nextDir.y, false)) {
+              p.x = centerX;
+              p.y = centerY;
+              p.dir = p.nextDir;
+              p.nextDir = DIRS.NONE;
+            }
+          }
+
+          // 2. Bloqueo de giros de 180 grados: si el jugador intenta dar vuelta en U exacta, se ignora
+          if (p.nextDir.name !== 'NONE' && p.dir.name !== 'NONE') {
+            if (p.nextDir.name === OPPOSITE_DIR[p.dir.name]) {
+              p.nextDir = DIRS.NONE;
+            }
+          }
+
+          // 3. Tolerancia de esquina (cornering): si acabas de pasar el centro por poco y pulsas un giro perpendicular válido
+          if (p.nextDir.name !== 'NONE' && p.dir.name !== 'NONE' && p.nextDir.name !== p.dir.name) {
+            const distFromCenter = Math.hypot(p.x - centerX, p.y - centerY);
+            if (distFromCenter <= TILE_SIZE * 0.42) {
+              if (this.canMoveTo(p.col + p.nextDir.x, p.row + p.nextDir.y, false)) {
+                p.x = centerX;
+                p.y = centerY;
+                p.dir = p.nextDir;
+                p.nextDir = DIRS.NONE;
+              }
+            }
+          }
+
+          // 4. Avanzar y detectar cruce exacto por el centro de la celda
+          if (p.dir.name !== 'NONE') {
+            const prevX = p.x;
+            const prevY = p.y;
+            let nextX = prevX + p.dir.x * step;
+            let nextY = prevY + p.dir.y * step;
+
+            // Comprobar si en este paso alcanzamos o cruzamos el centro de la celda actual
+            const reachedCenterX = (p.dir.x > 0 && prevX <= centerX && nextX >= centerX) ||
+                                   (p.dir.x < 0 && prevX >= centerX && nextX <= centerX) ||
+                                   (p.dir.x === 0);
+            const reachedCenterY = (p.dir.y > 0 && prevY <= centerY && nextY >= centerY) ||
+                                   (p.dir.y < 0 && prevY >= centerY && nextY <= centerY) ||
+                                   (p.dir.y === 0);
+
+            if (reachedCenterX && reachedCenterY) {
+              // Primero: comprobar si hay un giro pendiente válido en esta intersección
+              if (p.nextDir.name !== 'NONE') {
+                const turnCol = p.col + p.nextDir.x;
+                const turnRow = p.row + p.nextDir.y;
+                if (this.canMoveTo(turnCol, turnRow, false)) {
+                  const leftover = Math.max(0, step - Math.hypot(centerX - prevX, centerY - prevY));
+                  p.dir = p.nextDir;
+                  p.nextDir = DIRS.NONE;
+                  nextX = centerX + p.dir.x * leftover;
+                  nextY = centerY + p.dir.y * leftover;
+                }
+              }
+
+              // Segundo: verificar si la celda siguiente en la dirección actual es pared
+              const aheadCol = p.col + p.dir.x;
+              const aheadRow = p.row + p.dir.y;
+              if (!this.canMoveTo(aheadCol, aheadRow, false)) {
+                nextX = centerX;
+                nextY = centerY;
+                p.dir = DIRS.NONE;
+                p.nextDir = DIRS.NONE;
+              }
+            }
+
+            p.x = nextX;
+            p.y = nextY;
+
+            // Teletransporte suave en túneles laterales
+            if (p.x < -TILE_SIZE / 2) {
+              p.x += LOGICAL_WIDTH;
+            } else if (p.x >= LOGICAL_WIDTH + TILE_SIZE / 2) {
+              p.x -= LOGICAL_WIDTH;
+            }
+
+            // Actualizar celda lógica
+            p.col = wrapCol(Math.floor(p.x / TILE_SIZE));
+            p.row = Math.max(0, Math.min(ROWS - 2, Math.floor(p.y / TILE_SIZE)));
+          }
+
+          this.checkCollectibles();
+        }
+
+        checkCollectibles() {
+          const p = this.player;
+          const cell = this.grid[p.row][p.col];
+
+          if (cell === CELL.SPARK) {
+            this.grid[p.row][p.col] = CELL.EMPTY;
+            this.sparksEaten++;
+            this.addScore(10);
+            this.sound.playSpark();
+            this.spawnParticles(p.x, p.y, '#00f3ff', 5);
+          } else if (cell === CELL.BATTERY) {
+            this.grid[p.row][p.col] = CELL.EMPTY;
+            this.sparksEaten++;
+            this.addScore(50);
+            this.sound.playBattery();
+            this.activatePowerMode();
+            this.spawnParticles(p.x, p.y, '#ffe600', 16);
+            this.addFloatingText(p.x, p.y - 10, '¡SOBRECARGA!', '#ffe600');
+          }
+
+          // Aparición del bonus temporal al comer 35% y 75% de chispas
+          const ratio = this.sparksEaten / this.totalSparks;
+          if ((ratio >= 0.35 && this.bonus.spawnedCount === 0) ||
+              (ratio >= 0.75 && this.bonus.spawnedCount === 1)) {
+            this.bonus.spawnedCount++;
+            this.bonus.active = true;
+            this.bonus.timer = 9.0;
+            this.bonus.points = 150 + this.level * 100;
+          }
+
+          // Recolección del bonus temporal
+          if (this.bonus.active && p.col === this.bonus.col && p.row === this.bonus.row) {
+            this.bonus.active = false;
+            this.addScore(this.bonus.points);
+            this.sound.playBonus();
+            this.spawnParticles(p.x, p.y, '#00ff88', 18);
+            this.addFloatingText(p.x, p.y - 12, `+${this.bonus.points}`, '#00ff88');
+          }
+
+          // Nivel completado
+          if (this.sparksEaten >= this.totalSparks) {
+            this.state = GAME_STATE.LEVEL_COMPLETE;
+            this.stateTimer = 2.2;
+            this.sound.playLevelUp();
+          }
+        }
+
+        activatePowerMode() {
+          this.frightenedTimer = this.frightenedDuration;
+          this.droneCombo = 0;
+          this.drones.forEach(d => {
+            if (!d.eaten) {
+              d.frightened = true;
+              // Invertir dirección si está activo en el laberinto
+              if (d.state === 'ACTIVE' && d.dir.name !== 'NONE') {
+                const rev = DIRS[OPPOSITE_DIR[d.dir.name]];
+                if (this.canMoveTo(d.col + rev.x, d.row + rev.y, false)) {
+                  d.dir = rev;
+                }
+              }
+            }
+          });
+        }
+
+        // ========================================================================
+        // 8. INTELIGENCIA ARTIFICIAL DE LOS 4 DRONES
+        // ========================================================================
+        updateDrones(dt) {
+          this.drones.forEach(d => {
+            // 1. Dron esperando en su base para salir por turnos
+            if (d.state === 'IN_HOUSE') {
+              d.releaseTimer -= dt;
+              // Oscilación vertical dentro de la base
+              d.y = 10 * TILE_SIZE + TILE_SIZE / 2 + Math.sin(this.globalTime * 6 + d.col) * 4;
+              if (d.releaseTimer <= 0) {
+                d.state = 'EXITING';
+              }
+              return;
+            }
+
+            // 2. Dron saliendo por la puerta de la base hacia (10, 8)
+            if (d.state === 'EXITING') {
+              const targetX = 10 * TILE_SIZE + TILE_SIZE / 2;
+              const targetY = 8 * TILE_SIZE + TILE_SIZE / 2;
+              const exitSpeed = d.speed * 0.75 * TILE_SIZE * dt;
+
+              // Primero alinear en X con el centro de la puerta (col 10)
+              if (Math.abs(d.x - targetX) > 1.5) {
+                d.x += Math.sign(targetX - d.x) * Math.min(exitSpeed, Math.abs(targetX - d.x));
+              } else {
+                d.x = targetX;
+                // Subir hacia la salida (row 8)
+                if (Math.abs(d.y - targetY) > 1.5) {
+                  d.y += Math.sign(targetY - d.y) * Math.min(exitSpeed, Math.abs(targetY - d.y));
+                } else {
+                  d.y = targetY;
+                  d.col = 10;
+                  d.row = 8;
+                  d.state = 'ACTIVE';
+                  d.dir = Math.random() < 0.5 ? DIRS.LEFT : DIRS.RIGHT;
+                }
+              }
+              d.col = wrapCol(Math.floor(d.x / TILE_SIZE));
+              d.row = Math.floor(d.y / TILE_SIZE);
+              return;
+            }
+
+            // 3. Dron activo en el laberinto (Normal, Vulnerable o Núcleo regresando a base)
+            let currentSpeed = d.speed;
+            if (d.eaten) {
+              currentSpeed = d.speed * 1.9; // Núcleo regresa rápido a regenerarse
+            } else if (d.frightened) {
+              currentSpeed = d.speed * 0.58; // Más lento cuando es vulnerable
+            } else if (d.row === 10 && (d.col <= 2 || d.col >= COLS - 3)) {
+              currentSpeed = d.speed * 0.65; // Ralentización en túneles laterales
+            }
+
+            const step = currentSpeed * TILE_SIZE * dt;
+            const centerX = d.col * TILE_SIZE + TILE_SIZE / 2;
+            const centerY = d.row * TILE_SIZE + TILE_SIZE / 2;
+            const distToCenter = Math.hypot(centerX - d.x, centerY - d.y);
+
+            // Regeneración al llegar sobre la puerta de la base siendo núcleo
+            if (d.eaten && d.col === 10 && d.row === 8 && distToCenter <= step + 2) {
+              d.eaten = false;
+              d.frightened = false;
+              d.x = centerX;
+              d.y = centerY;
+              d.state = 'EXITING';
+              this.spawnParticles(d.x, d.y, d.color, 10);
+              return;
+            }
+
+            // Avanzar con detección exacta de cruce por el centro y conservación del impulso restante
+            const prevX = d.x;
+            const prevY = d.y;
+            let nextX = prevX + d.dir.x * step;
+            let nextY = prevY + d.dir.y * step;
+
+            const reachedCenterX = (d.dir.x > 0 && prevX <= centerX && nextX >= centerX) ||
+                                   (d.dir.x < 0 && prevX >= centerX && nextX <= centerX) ||
+                                   (d.dir.x === 0);
+            const reachedCenterY = (d.dir.y > 0 && prevY <= centerY && nextY >= centerY) ||
+                                   (d.dir.y < 0 && prevY >= centerY && nextY <= centerY) ||
+                                   (d.dir.y === 0);
+
+            if (reachedCenterX && reachedCenterY && d.dir.name !== 'NONE') {
+              const distToC = Math.hypot(centerX - prevX, centerY - prevY);
+              const leftover = Math.max(0, step - distToC);
+
+              if (!d.recentTiles) d.recentTiles = [];
+              const lastTile = d.recentTiles[d.recentTiles.length - 1];
+              if (!lastTile || lastTile.col !== d.col || lastTile.row !== d.row) {
+                d.recentTiles.push({ col: d.col, row: d.row });
+                if (d.recentTiles.length > 6) d.recentTiles.shift();
+              }
+
+              const newDir = this.chooseDroneDirection(d);
+              if (newDir.name !== 'NONE') {
+                d.dir = newDir;
+                nextX = centerX + d.dir.x * leftover;
+                nextY = centerY + d.dir.y * leftover;
+              } else {
+                nextX = centerX;
+                nextY = centerY;
+              }
+            }
+
+            d.x = nextX;
+            d.y = nextY;
+
+            // Túnel lateral
+            if (d.x < -TILE_SIZE / 2) {
+              d.x += LOGICAL_WIDTH;
+            } else if (d.x >= LOGICAL_WIDTH + TILE_SIZE / 2) {
+              d.x -= LOGICAL_WIDTH;
+            }
+
+            d.col = wrapCol(Math.floor(d.x / TILE_SIZE));
+            d.row = Math.max(0, Math.min(ROWS - 2, Math.floor(d.y / TILE_SIZE)));
+
+            // Comprobar colisión con el jugador
+            this.checkDronePlayerCollision(d);
+          });
+        }
+
+        /**
+         * Calcula la celda objetivo según la personalidad del dron y elige el mejor giro válido
+         * evitando vueltas en U de 180 grados, callejones en modo vulnerable y ciclos repetitivos.
+         */
+        chooseDroneDirection(d) {
+          // Orden de prioridad ante empate de distancia: Arriba, Izquierda, Abajo, Derecha
+          const possibleDirs = [DIRS.UP, DIRS.LEFT, DIRS.DOWN, DIRS.RIGHT];
+          const reverseName = OPPOSITE_DIR[d.dir.name];
+
+          // 1. Prohibir estrictamente el giro de 180 grados (vuelta en U) en intersecciones y pasillos
+          let validDirs = possibleDirs.filter(dir => {
+            if (dir.name === reverseName) return false;
+            return this.canMoveTo(d.col + dir.x, d.row + dir.y, false);
+          });
+
+          // Solo en el caso extremo de estar en un callejón cerrado sin salidas laterales ni frontales,
+          // se permite retroceder para no quedar atascado.
+          if (validDirs.length === 0) {
+            validDirs = possibleDirs.filter(dir =>
+              this.canMoveTo(d.col + dir.x, d.row + dir.y, false)
+            );
+          }
+
+          if (validDirs.length === 0) return DIRS.NONE;
+          if (validDirs.length === 1) return validDirs[0];
+
+          const p = this.player;
+
+          // 2. Modo vulnerable (Batería): huye alejándose del jugador y evita callejones sin salida
+          if (d.frightened && !d.eaten) {
+            const nonDeadEndDirs = validDirs.filter(dir => {
+              const nc = wrapCol(d.col + dir.x);
+              const nr = d.row + dir.y;
+              const opp = OPPOSITE_DIR[dir.name];
+              let exits = 0;
+              for (const check of possibleDirs) {
+                if (check.name !== opp && this.canMoveTo(nc + check.x, nr + check.y, false)) {
+                  exits++;
+                }
+              }
+              return exits > 0;
+            });
+            const pool = nonDeadEndDirs.length > 0 ? nonDeadEndDirs : validDirs;
+
+            // Elegir la dirección que maximice la distancia respecto al jugador con ligera variación
+            let bestFleeDir = pool[0];
+            let maxFleeDist = -Infinity;
+            for (const dir of pool) {
+              const nc = wrapCol(d.col + dir.x);
+              const nr = d.row + dir.y;
+              const score = distSq(nc, nr, p.col, p.row) + Math.random() * 4.5;
+              if (score > maxFleeDist) {
+                maxFleeDist = score;
+                bestFleeDir = dir;
+              }
+            }
+            return bestFleeDir;
+          }
+
+          // 3. Determinar celda objetivo y evaluar distancia con penalización suave anti-bucle
+          const target = this.getDroneTargetTile(d);
+          const recent = d.recentTiles || [];
+
+          let bestDir = validDirs[0];
+          let bestScore = Infinity;
+
+          for (const dir of validDirs) {
+            const nextC = d.col + dir.x;
+            const nextR = d.row + dir.y;
+            const wrappedC = wrapCol(nextC);
+
+            // Distancia directa y distancia envolvente (wrap-around) para cruzar túneles si conviene
+            let dMin = distSq(nextC, nextR, target.col, target.row);
+            if (wrappedC !== nextC) {
+              const dWrap = distSq(wrappedC, nextR, target.col, target.row);
+              if (dWrap < dMin) dMin = dWrap;
+            }
+
+            // Penalización gradual si la celda siguiente ya fue visitada hace poco (evita oscilar en pasillos)
+            let revisitPenalty = 0;
+            for (let i = 0; i < recent.length; i++) {
+              if (recent[i].col === wrappedC && recent[i].row === nextR) {
+                revisitPenalty += (i + 1) * 1.4;
+              }
+            }
+
+            const totalScore = dMin + revisitPenalty;
+            if (totalScore < bestScore) {
+              bestScore = totalScore;
+              bestDir = dir;
+            }
+          }
+
+          return bestDir;
+        }
+
+        getDroneTargetTile(d) {
+          // Si fue atrapado, su objetivo es la entrada de la base
+          if (d.eaten) {
+            return { col: 10, row: 8 };
+          }
+
+          const p = this.player;
+          const pDirX = p.dir.name === 'NONE' ? 0 : p.dir.x;
+          const pDirY = p.dir.name === 'NONE' ? 0 : p.dir.y;
+
+          // En modo Patrulla global, cada dron se dirige a su esquina asignada sin cambiar objetivo a mitad de ruta
+          if (this.globalDroneMode === 'SCATTER') {
+            return d.scatterTarget;
+          }
+
+          switch (d.role) {
+            case 'CHASER':
+              // Perseguidor directo (VOLT): presión constante hacia la posición actual de Robo Chispa
+              return { col: p.col, row: p.row };
+
+            case 'AMBUSHER': {
+              // Emboscador (CIPHER): anticipa 4 celdas delante del jugador; si mira hacia arriba,
+              // aplica el desplazamiento diagonal clásico para cortar rutas en esquinas
+              if (pDirY < 0) {
+                return {
+                  col: Math.max(0, Math.min(COLS - 1, p.col - 4)),
+                  row: Math.max(0, p.row - 4)
+                };
+              }
+              return {
+                col: Math.max(0, Math.min(COLS - 1, p.col + pDirX * 4)),
+                row: Math.max(0, Math.min(ROWS - 2, p.row + pDirY * 4))
+              };
+            }
+
+            case 'PATROLLER': {
+              // Patrullero (PATROL): maniobra de pinza usando el vector entre VOLT y 2 celdas delante del jugador
+              const chaser = this.drones[0];
+              const pivotC = p.col + pDirX * 2;
+              const pivotR = p.row + pDirY * 2;
+              return {
+                col: Math.max(0, Math.min(COLS - 1, pivotC + (pivotC - chaser.col))),
+                row: Math.max(0, Math.min(ROWS - 2, pivotR + (pivotR - chaser.row)))
+              };
+            }
+
+            case 'ERRATIC': {
+              // Errático (GLITCH): persigue a larga distancia (> 7 celdas) y se replega
+              // a su esquina cuando está cerca, manteniendo objetivos estables
+              const dSq = distSq(d.col, d.row, p.col, p.row);
+              if (dSq > 49) {
+                return { col: p.col, row: p.row };
+              }
+              return d.scatterTarget;
+            }
+
+            default:
+              return { col: p.col, row: p.row };
+          }
+        }
+
+        checkDronePlayerCollision(d) {
+          if (d.eaten || this.state !== GAME_STATE.PLAYING) return;
+
+          const p = this.player;
+          const dist = Math.hypot(p.x - d.x, p.y - d.y);
+
+          if (dist < TILE_SIZE * 0.72) {
+            if (d.frightened) {
+              // Atrapar dron vulnerable en cadena
+              d.eaten = true;
+              d.frightened = false;
+              const comboPoints = 200 * Math.pow(2, this.droneCombo);
+              this.droneCombo = Math.min(3, this.droneCombo + 1);
+              this.addScore(comboPoints);
+              this.sound.playEatDrone(this.droneCombo);
+              this.screenShake = 6;
+              this.spawnParticles(d.x, d.y, d.color, 20);
+              this.addFloatingText(d.x, d.y - 10, `+${comboPoints}`, '#00ffff');
+            } else {
+              // El dron atrapa a Robo Chispa
+              this.state = GAME_STATE.LIFE_LOST;
+              this.stateTimer = 1.6;
+              this.screenShake = 12;
+              this.sound.playDeath();
+              this.spawnParticles(p.x, p.y, '#00f3ff', 28);
+              this.spawnParticles(p.x, p.y, '#ff007f', 20);
+            }
+          }
+        }
+
+        // ========================================================================
+        // 9. PUNTUACIÓN, PARTÍCULAS Y TEXTOS FLOTANTES
+        // ========================================================================
+        addScore(pts) {
+          this.score += pts;
+          if (this.score > this.highScore) {
+            this.highScore = this.score;
+            saveHighScore(this.highScore);
+          }
+          // Vida extra al alcanzar 10,000 puntos
+          if (!this.extraLifeAwarded && this.score >= 10000) {
+            this.extraLifeAwarded = true;
+            this.lives = Math.min(5, this.lives + 1);
+            this.sound.playBonus();
+            this.addFloatingText(this.player.x, this.player.y - 16, '¡1UP!', '#ffe600');
+          }
+          this.updateHUD();
+        }
+
+        updateHUD() {
+          this.hudScore.textContent = this.score;
+          this.hudHigh.textContent = this.highScore;
+          this.hudLevel.textContent = this.level;
+
+          // Iconos de vidas en el marcador
+          this.hudLives.innerHTML = '';
+          for (let i = 0; i < this.lives; i++) {
+            const lifeDot = document.createElement('span');
+            lifeDot.style.display = 'inline-block';
+            lifeDot.style.width = '12px';
+            lifeDot.style.height = '12px';
+            lifeDot.style.backgroundColor = '#00f3ff';
+            lifeDot.style.borderRadius = '2px';
+            lifeDot.style.boxShadow = '0 0 6px #00f3ff';
+            this.hudLives.appendChild(lifeDot);
+          }
+        }
+
+        spawnParticles(x, y, color, count) {
+          for (let i = 0; i < count; i++) {
+            const angle = Math.random() * Math.PI * 2;
+            const speed = 35 + Math.random() * 110;
+            this.particles.push({
+              x,
+              y,
+              vx: Math.cos(angle) * speed,
+              vy: Math.sin(angle) * speed,
+              life: 0.35 + Math.random() * 0.35,
+              maxLife: 0.7,
+              color,
+              size: 2 + Math.random() * 2.5
+            });
+          }
+        }
+
+        updateParticles(dt) {
+          for (let i = this.particles.length - 1; i >= 0; i--) {
+            const pt = this.particles[i];
+            pt.x += pt.vx * dt;
+            pt.y += pt.vy * dt;
+            pt.life -= dt;
+            if (pt.life <= 0) {
+              this.particles.splice(i, 1);
+            }
+          }
+        }
+
+        addFloatingText(x, y, text, color) {
+          this.floatingTexts.push({
+            x,
+            y,
+            text,
+            color,
+            life: 1.0
+          });
+        }
+
+        updateFloatingTexts(dt) {
+          for (let i = this.floatingTexts.length - 1; i >= 0; i--) {
+            const ft = this.floatingTexts[i];
+            ft.y -= 24 * dt;
+            ft.life -= dt;
+            if (ft.life <= 0) {
+              this.floatingTexts.splice(i, 1);
+            }
+          }
+        }
+
+        // ========================================================================
+        // 10. RENDERIZADO GRÁFICO EN CANVAS (ESTÉTICA NEÓN)
+        // ========================================================================
+        render() {
+          const ctx = this.ctx;
+          ctx.save();
+
+          // Fondo oscuro con ligera cuadrícula sutil
+          ctx.fillStyle = '#04060d';
+          ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+
+          // Efecto de vibración de cámara en colisiones
+          if (this.screenShake > 0) {
+            const sx = (Math.random() - 0.5) * this.screenShake;
+            const sy = (Math.random() - 0.5) * this.screenShake;
+            ctx.translate(sx, sy);
+          }
+
+          this.renderMaze(ctx);
+          this.renderBonus(ctx);
+
+          if (this.state !== GAME_STATE.LIFE_LOST) {
+            this.renderPlayer(ctx);
+          }
+
+          this.renderDrones(ctx);
+          this.renderParticles(ctx);
+          this.renderFloatingTexts(ctx);
+          this.renderBottomStatus(ctx);
+
+          // Pantallas superpuestas según el estado
+          if (this.state === GAME_STATE.START) {
+            this.renderOverlay(
+              ctx,
+              'ROBO CHISPA',
+              'RECOGE TODAS LAS CHISPAS\nEVITA A LOS DRONES O USA BATERÍAS\n\nFLECHAS / WASD • P: PAUSA • M: SONIDO',
+              'PULSA ENTER O TOCA PARA JUGAR',
+              '#00f3ff'
+            );
+          } else if (this.state === GAME_STATE.READY) {
+            this.renderBanner(ctx, '¡LISTO!', '#ffe600');
+          } else if (this.state === GAME_STATE.PAUSED) {
+            this.renderOverlay(
+              ctx,
+              'PAUSA',
+              'SISTEMA EN ESPERA',
+              'PULSA P O ESC PARA CONTINUAR',
+              '#ff007f'
+            );
+          } else if (this.state === GAME_STATE.LEVEL_COMPLETE) {
+            this.renderOverlay(
+              ctx,
+              `¡NIVEL ${this.level} COMPLETADO!`,
+              `PUNTUACIÓN: ${this.score}`,
+              'CARGANDO SIGUIENTE SECTOR...',
+              '#00ff88'
+            );
+          } else if (this.state === GAME_STATE.GAME_OVER) {
+            this.renderOverlay(
+              ctx,
+              'FIN DEL JUEGO',
+              `PUNTOS: ${this.score}\nRÉCORD: ${this.highScore}`,
+              'PULSA ENTER O TOCA PARA REINICIAR',
+              '#ff0055'
+            );
+          }
+
+          ctx.restore();
+        }
+
+        renderMaze(ctx) {
+          const wallColor = this.state === GAME_STATE.LEVEL_COMPLETE &&
+            Math.floor(this.globalTime * 8) % 2 === 0
+            ? '#00ff88'
+            : '#1b4dff';
+
+          for (let r = 0; r < ROWS - 1; r++) {
+            for (let c = 0; c < COLS; c++) {
+              const cell = this.grid[r][c];
+              const x = c * TILE_SIZE;
+              const y = r * TILE_SIZE;
+
+              if (cell === CELL.WALL) {
+                ctx.fillStyle = '#09122e';
+                ctx.fillRect(x + 1, y + 1, TILE_SIZE - 2, TILE_SIZE - 2);
+                ctx.strokeStyle = wallColor;
+                ctx.lineWidth = 1.6;
+                ctx.strokeRect(x + 2, y + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+              } else if (cell === CELL.DOOR) {
+                ctx.strokeStyle = '#ff007f';
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.moveTo(x, y + TILE_SIZE / 2);
+                ctx.lineTo(x + TILE_SIZE, y + TILE_SIZE / 2);
+                ctx.stroke();
+              } else if (cell === CELL.SPARK) {
+                // Chispa brillante
+                const pulse = 1 + Math.sin(this.globalTime * 7 + c + r) * 0.2;
+                ctx.fillStyle = '#00f3ff';
+                ctx.shadowColor = '#00f3ff';
+                ctx.shadowBlur = 6;
+                ctx.beginPath();
+                ctx.arc(x + TILE_SIZE / 2, y + TILE_SIZE / 2, 2.5 * pulse, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.shadowBlur = 0;
+              } else if (cell === CELL.BATTERY) {
+                // Batería de sobrecarga pulsante
+                const scale = 0.85 + Math.sin(this.globalTime * 8) * 0.18;
+                const bw = 10 * scale;
+                const bh = 14 * scale;
+                const bx = x + (TILE_SIZE - bw) / 2;
+                const by = y + (TILE_SIZE - bh) / 2;
+
+                ctx.fillStyle = '#ffe600';
+                ctx.shadowColor = '#ffe600';
+                ctx.shadowBlur = 10;
+                ctx.fillRect(bx, by + 2, bw, bh - 2);
+                ctx.fillRect(bx + bw * 0.25, by, bw * 0.5, 2);
+                ctx.shadowBlur = 0;
+              }
+            }
+          }
+        }
+
+        renderBonus(ctx) {
+          if (!this.bonus.active) return;
+          const x = this.bonus.col * TILE_SIZE + TILE_SIZE / 2;
+          const y = this.bonus.row * TILE_SIZE + TILE_SIZE / 2;
+          const pulse = Math.sin(this.globalTime * 10) * 2;
+
+          ctx.save();
+          ctx.translate(x, y);
+          ctx.rotate(this.globalTime * 2.5);
+          ctx.fillStyle = '#00ff88';
+          ctx.shadowColor = '#00ff88';
+          ctx.shadowBlur = 12;
+
+          // Microchip de bonus
+          ctx.fillRect(-7 - pulse * 0.2, -7 - pulse * 0.2, 14 + pulse * 0.4, 14 + pulse * 0.4);
+          ctx.fillStyle = '#04060d';
+          ctx.fillRect(-3, -3, 6, 6);
+          ctx.restore();
+        }
+
+        /**
+         * Dibuja a Robo Chispa: pequeño robot cuadrado neón con antena luminosa
+         */
+        renderPlayer(ctx) {
+          const p = this.player;
+          if (!p) return;
+
+          ctx.save();
+          ctx.translate(p.x, p.y);
+
+          const bodySize = 15;
+          const half = bodySize / 2;
+          const bob = p.dir.name !== 'NONE' ? Math.sin(p.animPhase * 2) * 1.2 : 0;
+
+          // Antena superior con punta brillante
+          ctx.strokeStyle = '#00f3ff';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(0, -half);
+          ctx.lineTo(0, -half - 5 + bob * 0.5);
+          ctx.stroke();
+
+          ctx.fillStyle = '#ffe600';
+          ctx.shadowColor = '#ffe600';
+          ctx.shadowBlur = 8;
+          ctx.beginPath();
+          ctx.arc(0, -half - 6 + bob * 0.5, 2.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.shadowBlur = 0;
+
+          // Cuerpo cuadrado del robot
+          ctx.fillStyle = '#0b2239';
+          ctx.strokeStyle = '#00f3ff';
+          ctx.lineWidth = 2;
+          ctx.shadowColor = '#00f3ff';
+          ctx.shadowBlur = 10;
+          ctx.fillRect(-half, -half + bob, bodySize, bodySize);
+          ctx.strokeRect(-half, -half + bob, bodySize, bodySize);
+          ctx.shadowBlur = 0;
+
+          // Visor y ojos expresivos orientados hacia la dirección de movimiento
+          const lookX = p.dir.x * 2.2;
+          const lookY = p.dir.y * 2.2;
+
+          ctx.fillStyle = '#ffe600';
+          ctx.fillRect(-4.5 + lookX, -3 + bob + lookY, 3, 3.5);
+          ctx.fillRect(1.5 + lookX, -3 + bob + lookY, 3, 3.5);
+
+          // Boca LED
+          ctx.fillStyle = '#00ff88';
+          ctx.fillRect(-3 + lookX * 0.5, 3 + bob, 6, 1.8);
+
+          ctx.restore();
+        }
+
+        /**
+         * Dibuja los 4 drones enemigos con propulsores y parpadeo de fin de vulnerabilidad
+         */
+        renderDrones(ctx) {
+          this.drones.forEach(d => {
+            ctx.save();
+            ctx.translate(d.x, d.y);
+
+            // Si fue atrapado, dibujar solo el núcleo óptico regresando a base
+            if (d.eaten) {
+              ctx.fillStyle = '#ffffff';
+              ctx.shadowColor = '#00f3ff';
+              ctx.shadowBlur = 8;
+              ctx.beginPath();
+              ctx.arc(-3.5, -1, 2.5, 0, Math.PI * 2);
+              ctx.arc(3.5, -1, 2.5, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.restore();
+              return;
+            }
+
+            let bodyColor = d.color;
+            let borderColor = d.color;
+
+            if (d.frightened) {
+              // Parpadeo de advertencia durante los últimos 2.2 segundos
+              const isFlashing = this.frightenedTimer <= 2.2 &&
+                Math.floor(this.frightenedTimer * 9) % 2 === 0;
+              bodyColor = isFlashing ? '#ffffff' : '#1a2aff';
+              borderColor = isFlashing ? '#ff007f' : '#00f3ff';
+            }
+
+            const hover = Math.sin(this.globalTime * 8 + d.col) * 1.3;
+
+            // Hélices / aletas laterales del dron
+            ctx.strokeStyle = borderColor;
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(-10, -5 + hover);
+            ctx.lineTo(10, -5 + hover);
+            ctx.stroke();
+
+            // Chasis octogonal del dron
+            ctx.fillStyle = bodyColor;
+            ctx.shadowColor = borderColor;
+            ctx.shadowBlur = 10;
+            ctx.beginPath();
+            ctx.moveTo(-6, -7 + hover);
+            ctx.lineTo(6, -7 + hover);
+            ctx.lineTo(8, 0 + hover);
+            ctx.lineTo(5, 7 + hover);
+            ctx.lineTo(-5, 7 + hover);
+            ctx.lineTo(-8, 0 + hover);
+            ctx.closePath();
+            ctx.fill();
+            ctx.shadowBlur = 0;
+
+            // Sensores / Ojos del dron
+            ctx.fillStyle = d.frightened ? '#ffe600' : '#ffffff';
+            const ex = d.dir.x * 1.8;
+            const ey = d.dir.y * 1.8;
+            ctx.fillRect(-4.5 + ex, -2.5 + hover + ey, 3.2, 3.2);
+            ctx.fillRect(1.3 + ex, -2.5 + hover + ey, 3.2, 3.2);
+
+            ctx.restore();
+          });
+        }
+
+        renderParticles(ctx) {
+          this.particles.forEach(pt => {
+            ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+            ctx.fillStyle = pt.color;
+            ctx.fillRect(pt.x - pt.size / 2, pt.y - pt.size / 2, pt.size, pt.size);
+          });
+          ctx.globalAlpha = 1;
+        }
+
+        renderFloatingTexts(ctx) {
+          ctx.font = 'bold 12px "Courier New", monospace';
+          ctx.textAlign = 'center';
+          this.floatingTexts.forEach(ft => {
+            ctx.globalAlpha = Math.max(0, ft.life);
+            ctx.fillStyle = ft.color;
+            ctx.shadowColor = ft.color;
+            ctx.shadowBlur = 6;
+            ctx.fillText(ft.text, ft.x, ft.y);
+            ctx.shadowBlur = 0;
+          });
+          ctx.globalAlpha = 1;
+        }
+
+        renderBottomStatus(ctx) {
+          const y = (ROWS - 1) * TILE_SIZE + 15;
+          ctx.font = 'bold 11px "Courier New", monospace';
+          ctx.textAlign = 'left';
+          ctx.fillStyle = '#6688aa';
+          ctx.fillText(`CHISPAS: ${this.sparksEaten}/${this.totalSparks}`, 10, y);
+
+          if (this.frightenedTimer > 0) {
+            ctx.textAlign = 'right';
+            ctx.fillStyle = '#ffe600';
+            ctx.fillText(`SOBRECARGA: ${this.frightenedTimer.toFixed(1)}s`, LOGICAL_WIDTH - 10, y);
+          } else if (this.bonus.active) {
+            ctx.textAlign = 'right';
+            ctx.fillStyle = '#00ff88';
+            ctx.fillText(`BONUS ACTIVO: +${this.bonus.points}`, LOGICAL_WIDTH - 10, y);
+          }
+        }
+
+        renderBanner(ctx, text, color) {
+          ctx.save();
+          ctx.fillStyle = 'rgba(4, 6, 13, 0.78)';
+          ctx.fillRect(0, LOGICAL_HEIGHT / 2 - 26, LOGICAL_WIDTH, 52);
+
+          ctx.strokeStyle = color;
+          ctx.lineWidth = 2;
+          ctx.strokeRect(16, LOGICAL_HEIGHT / 2 - 26, LOGICAL_WIDTH - 32, 52);
+
+          ctx.font = 'bold 26px "Courier New", monospace';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillStyle = color;
+          ctx.shadowColor = color;
+          ctx.shadowBlur = 12;
+          ctx.fillText(text, LOGICAL_WIDTH / 2, LOGICAL_HEIGHT / 2);
+          ctx.restore();
+        }
+
+        renderOverlay(ctx, title, subtitle, promptText, accentColor) {
+          ctx.save();
+          ctx.fillStyle = 'rgba(4, 6, 13, 0.86)';
+          ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+
+          const boxW = LOGICAL_WIDTH - 40;
+          const boxH = 260;
+          const boxX = 20;
+          const boxY = (LOGICAL_HEIGHT - boxH) / 2;
+
+          ctx.fillStyle = '#090e22';
+          ctx.strokeStyle = accentColor;
+          ctx.lineWidth = 2.5;
+          ctx.shadowColor = accentColor;
+          ctx.shadowBlur = 16;
+          ctx.fillRect(boxX, boxY, boxW, boxH);
+          ctx.strokeRect(boxX, boxY, boxW, boxH);
+          ctx.shadowBlur = 0;
+
+          // Título
+          ctx.font = 'bold 28px "Courier New", monospace';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = accentColor;
+          ctx.shadowColor = accentColor;
+          ctx.shadowBlur = 10;
+          ctx.fillText(title, LOGICAL_WIDTH / 2, boxY + 48);
+          ctx.shadowBlur = 0;
+
+          // Subtítulo multilínea
+          ctx.font = '13px "Courier New", monospace';
+          ctx.fillStyle = '#d0e8ff';
+          const lines = subtitle.split('\n');
+          lines.forEach((line, idx) => {
+            ctx.fillText(line, LOGICAL_WIDTH / 2, boxY + 95 + idx * 20);
+          });
+
+          // Mensaje de acción parpadeante
+          if (Math.floor(this.globalTime * 2.5) % 2 === 0) {
+            ctx.font = 'bold 14px "Courier New", monospace';
+            ctx.fillStyle = '#ffe600';
+            ctx.fillText(promptText, LOGICAL_WIDTH / 2, boxY + boxH - 30);
+          }
+
+          ctx.restore();
+        }
+      }
+
+      // Iniciar el juego cuando el DOM esté listo
+      window.addEventListener('DOMContentLoaded', () => {
+        new RoboChispaGame();
+      });
+    })();
+  </script>
+</body>
+</html>
